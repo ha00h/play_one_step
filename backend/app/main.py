@@ -6,7 +6,8 @@ from pydantic import BaseModel
 from . import db
 
 app = FastAPI(title="한판 즐겨봐")
-FRONT = Path(__file__).resolve().parents[2] / "frontend"
+_cands = [Path(__file__).resolve().parents[2] / "frontend", Path("/frontend")]
+FRONT = next((c for c in _cands if c.exists()), _cands[0])
 
 @app.get("/")
 def shop_page(): return FileResponse(FRONT / "shop.html")
