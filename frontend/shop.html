@@ -4,7 +4,7 @@
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,'Apple SD Gothic Neo',sans-serif;background:#faf6ee;color:#1c1917}
 .top{background:#1c1917;color:#faf6ee;text-align:center;padding:9px;font-size:13px}
 header{display:flex;align-items:center;gap:24px;padding:20px 32px;background:#fff;border-bottom:1px solid #e7dfcf;position:sticky;top:0}
-.logo{font-size:24px;font-weight:800}nav{display:flex;gap:18px;font-size:14px;color:#57534e}
+.logo{font-size:24px;font-weight:800}nav{display:flex;gap:18px;font-size:14px}nav a{color:#57534e;text-decoration:none;font-weight:600}
 .search{margin-left:auto}.search input{padding:10px 16px;border:1px solid #e7dfcf;border-radius:999px;width:220px}
 .hero{padding:56px 32px;background:linear-gradient(120deg,#292524,#44403c);color:#faf6ee}
 .hero h1{font-size:40px;margin:0 0 10px}.hero p{color:#d6d3d1;margin:0}
@@ -25,12 +25,12 @@ footer{padding:32px;color:#78716c;font-size:13px;border-top:1px solid #e7dfcf;ba
 </style></head><body>
 <div class="top">오늘 주문하면 내일 출발 · 5만원 이상 무료배송</div>
 <header><div class="logo">🎲 한판 즐겨봐</div>
-<nav><span>전체</span><span>협력</span><span>전략</span><span>가족</span><span>모험</span></nav>
+<nav><a href="#" onclick="show('home')">쇼핑</a><a href="#" onclick="show('cart')">장바구니 <span id="cartn"></span></a><a href="#" onclick="show('member')">회원 정보</a><a href="#" onclick="show('board')">문의 게시판</a></nav>
 <div class="search"><input id="q" placeholder="게임 검색" oninput="render()"></div></header>
 <section class="hero"><h1>오늘 밤, 한판 어때요?</h1><p>인원수와 시간에 맞는 보드게임을 골라드려요.</p></section>
 <div class="filters" id="filters"></div>
 <div class="grid" id="grid"></div>
-<footer>한판 즐겨봐 · 보드게임 전문점 · 상담은 쇼핑몰 상담 버튼으로</footer>
+<section id="page" style="padding:24px 32px 48px;display:none"></section><footer>한판 즐겨봐 · 보드게임 전문점 · 상담은 쇼핑몰 상담 버튼으로</footer>
 <div class="toast" id="toast"></div>
 <script>
 let products=[],cat='전체';
@@ -51,7 +51,8 @@ function render(){
     <div class="meta">${p.description||''}</div>
     <div class="price">${p.price.toLocaleString()}원</div>
     <div class="stock">${p.stock>0?'재고 '+p.stock+'개':'<span class="out">품절</span>'}</div>
-    <button class="buy" ${p.stock===0?'disabled':''} onclick="buy('${p.id}')">${p.stock===0?'품절':'주문하기'}</button>
+    <button class="buy" ${p.stock===0?'disabled':''} onclick="detail('${p.id}')">상세 보기</button>
+    <button class="buy" style="background:#fff;color:#1c1917;border:1px solid #1c1917" ${p.stock===0?'disabled':''} onclick="addCart('${p.id}')">장바구니 담기</button>
     </div></div>`).join('')||'<p>상품이 없어요.</p>';
 }
 async function buy(id){
@@ -63,5 +64,70 @@ async function buy(id){
   t.style.display='block';setTimeout(()=>t.style.display='none',2500);
   load();
 }
+let cart=JSON.parse(localStorage.getItem('hanpan-cart')||'[]');
+function saveCart(){localStorage.setItem('hanpan-cart',JSON.stringify(cart));
+  document.getElementById('cartn').textContent=cart.length?'('+cart.length+')':''}
+function show(name){
+  const page=document.getElementById('page');
+  const home=name==='home';
+  document.querySelector('.hero').style.display=home?'':'none';
+  document.getElementById('filters').style.display=home?'':'none';
+  document.getElementById('grid').style.display=home?'':'none';
+  page.style.display=home?'none':'block';
+  if(name==='cart')renderCart(); if(name==='member')renderMember(); if(name==='board')renderBoard();
+}
+function detail(id){
+  const p=products.find(x=>x.id===id); show('detail');
+  document.getElementById('page').innerHTML=`<button onclick="show('home')">← 목록</button>
+  <div style="display:flex;gap:32px;margin-top:20px;flex-wrap:wrap">
+  <div class="thumb" style="width:320px;height:320px;border-radius:20px;font-size:110px">${icons[p.category]||'🎲'}</div>
+  <div><div class="cat">${p.category}</div><h1>${p.name}</h1>
+  <p>${p.description||''}</p>
+  <p>${p.players_min}~${p.players_max}인 · ${p.play_time}분 · 난이도 ${p.weight}</p>
+  <div class="price">${p.price.toLocaleString()}원</div>
+  <p>재고 ${p.stock}개 · 오늘 주문하면 내일 출발</p>
+  <button class="buy" style="width:220px" onclick="addCart('${p.id}')">장바구니 담기</button>
+  <button class="buy" style="width:220px" onclick="buy('${p.id}')">바로 주문</button></div></div>`;
+}
+function addCart(id){cart.push(id);saveCart();alert('장바구니에 담았어요')}
+function renderCart(){
+  const items=cart.map(id=>products.find(p=>p.id===id)).filter(Boolean);
+  const total=items.reduce((s,p)=>s+p.price,0);
+  document.getElementById('page').innerHTML='<h2>장바구니</h2>'+(items.length
+    ?items.map((p,i)=>`<p>${p.name} · ${p.price.toLocaleString()}원 <button onclick="cart.splice(${i},1);saveCart();renderCart()">빼기</button></p>`).join('')
+     +`<h3>합계 ${total.toLocaleString()}원</h3><button class="buy" style="width:240px" onclick="checkout()">주문하기</button>`
+    :'<p>장바구니가 비어 있어요.</p>');
+}
+async function checkout(){
+  for(const id of cart){await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({customer_ref:'visitor',items:[{product_id:id,qty:1}]})})}
+  cart=[];saveCart();alert('주문 완료!');load();show('home');
+}
+async function renderMember(){
+  const m=await (await fetch('/api/member')).json();
+  const orders=await (await fetch('/api/orders')).json();
+  document.getElementById('page').innerHTML=`<h2>회원 정보</h2>
+  <div class="card"><div class="body"><p><b>${m.name}</b> · ${m.grade} 회원</p>
+  <p>${m.email}</p><p>포인트 ${m.point.toLocaleString()}점</p></div></div>
+  <h3>주문 내역</h3>`+(orders.map(o=>`<p>${o.id.slice(0,8)} · ${o.total.toLocaleString()}원 · ${o.status} · ${o.tracking_no||''}</p>`).join('')||'<p>주문 없음</p>');
+}
+async function renderBoard(){
+  const list=await (await fetch('/api/inquiries')).json();
+  document.getElementById('page').innerHTML=`<h2>문의 게시판</h2>
+  <input id="ititle" placeholder="제목" style="padding:10px;border:1px solid #e7dfcf;border-radius:999px;width:300px">
+  <input id="ibody" placeholder="내용" style="padding:10px;border:1px solid #e7dfcf;border-radius:999px;width:400px">
+  <button class="buy" style="width:120px" onclick="postInquiry()">문의 등록</button>`
+  +(list.map(q=>`<div class="card" style="margin-top:14px"><div class="body">
+    <b>${q.title}</b> <span class="meta">${q.status}</span><p>${q.body||''}</p></div></div>`).join('')||'<p>문의가 없어요.</p>');
+}
+async function postInquiry(){
+  await fetch('/api/inquiries',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({customer_ref:'visitor',title:document.getElementById('ititle').value,
+    body:document.getElementById('ibody').value})});
+  renderBoard();
+}
+saveCart();
+
 load();
 </script></body></html>
+<!-- pages appended via script -->

@@ -108,3 +108,23 @@ def adapter_order(oid: str):
     row = db.one("SELECT * FROM shop_order WHERE id=%s", (oid,))
     if not row: raise HTTPException(404, "주문 없음")
     return row
+
+
+@app.get("/api/inquiries")
+def inquiries():
+    return db.all_rows("SELECT * FROM inquiry ORDER BY created_at DESC")
+
+@app.post("/api/inquiries")
+def create_inquiry(payload: dict):
+    iid = db.uid()
+    db.execute("INSERT INTO inquiry(id,customer_ref,title,body) VALUES (%s,%s,%s,%s)",
+               (iid, payload.get("customer_ref", "visitor"), payload["title"], payload.get("body", "")))
+    return db.one("SELECT * FROM inquiry WHERE id=%s", (iid,))
+
+@app.get("/api/member")
+def member():
+    return db.one("SELECT * FROM member WHERE id='m-demo'")
+
+@app.get("/api/orders")
+def my_orders():
+    return db.all_rows("SELECT * FROM shop_order ORDER BY ordered_at DESC LIMIT 20")
