@@ -1,0 +1,26 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>한판 즐겨봐 관리자</title>
+<style>body{font-family:sans-serif;margin:0;background:#f7f2e7;color:#191817}header{padding:24px 32px}main{padding:0 32px 32px}table{width:100%;background:#fff;border-radius:16px;border-collapse:collapse}td,th{padding:12px;text-align:left}button{border:1px solid #ddd;background:#fff;border-radius:999px;padding:6px 12px;cursor:pointer}.primary{background:#191817;color:#fff}input{padding:9px 12px;border:1px solid #ddd;border-radius:999px}</style></head>
+<body><header><h1>관리자</h1><p>상품·재고·주문 관리</p></header><main>
+<div id="panel">불러오는 중…</div>
+<h3>상품 등록</h3>
+<input id="name" placeholder="상품명"><input id="price" placeholder="가격" type="number"><input id="stock" placeholder="재고" type="number">
+<button class="primary" onclick="create()">등록</button>
+<h3>주문</h3><div id="orders"></div>
+</main><script>
+async function load(){
+  const list=await (await fetch('/api/admin/products')).json();
+  document.getElementById('panel').innerHTML='<table><tr><th>상품</th><th>가격</th><th>재고</th><th>노출</th><th></th></tr>'
+    +list.map(p=>`<tr><td>${p.name}</td><td>${p.price.toLocaleString()}원</td><td>${p.stock}개</td><td>${p.visible?'공개':'비공개'}</td>
+    <td><button onclick="stock('${p.id}',1)">재고+1</button> <button onclick="stock('${p.id}',-1)">재고-1</button>
+    <button onclick="vis('${p.id}',${p.visible?0:1})">${p.visible?'비공개':'공개'}</button>
+    <button onclick="del('${p.id}')">삭제</button></td></tr>`).join('')+'</table>';
+  const orders=await (await fetch('/api/admin/orders')).json();
+  document.getElementById('orders').innerHTML=orders.map(o=>`<p>${o.id.slice(0,8)} · ${o.total.toLocaleString()}원 · ${o.status}</p>`).join('')||'주문 없음';
+}
+async function stock(id,delta){await fetch('/api/admin/products/'+id+'/stock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({delta})});load()}
+async function vis(id,visible){await fetch('/api/admin/products/'+id+'/visibility',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({visible:!!visible})});load()}
+async function del(id){await fetch('/api/admin/products/'+id,{method:'DELETE'});load()}
+async function create(){await fetch('/api/admin/products',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({name:document.getElementById('name').value,price:+document.getElementById('price').value,stock:+document.getElementById('stock').value})});load()}
+load();
+</script></body></html>

@@ -1,0 +1,20 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>한판 즐겨봐</title>
+<style>body{font-family:sans-serif;margin:0;background:#f7f2e7;color:#191817}header{padding:24px 32px}h1{margin:0}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;padding:0 32px 32px}.card{background:#fff;border-radius:16px;padding:18px}.price{font-weight:700}button{background:#191817;color:#fff;border:0;border-radius:999px;padding:9px 16px;cursor:pointer}</style></head>
+<body><header><h1>한판 즐겨봐</h1><p>보드게임 전문점</p></header>
+<div class="grid" id="grid"></div>
+<script>
+let cart=[];
+async function load(){
+  const list=await (await fetch('/api/products')).json();
+  document.getElementById('grid').innerHTML=list.map(p=>`<div class="card"><h3>${p.name}</h3>
+  <p>${p.players_min}~${p.players_max}인 · ${p.play_time}분 · 난이도 ${p.weight}</p>
+  <p class="price">${p.price.toLocaleString()}원</p><p>재고 ${p.stock}개</p>
+  <button onclick="buy('${p.id}')">주문하기</button></div>`).join('');
+}
+async function buy(id){
+  const r=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({customer_ref:'visitor',items:[{product_id:id,qty:1}]})});
+  const d=await r.json(); alert(r.ok?'주문 완료 '+d.total.toLocaleString()+'원':d.detail); load();
+}
+load();
+</script></body></html>

@@ -1,0 +1,109 @@
+"""한판 즐겨봐 — 보드게임 쇼핑몰 + 관리자 + 어댑터 API."""
+from pathlib import Path
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+from . import db
+
+app = FastAPI(title="한판 즐겨봐")
+FRONT = Path(__file__).resolve().parents[2] / "frontend"
+
+@app.get("/")
+def shop_page(): return FileResponse(FRONT / "shop.html")
+
+@app.get("/admin")
+def admin_page(): return FileResponse(FRONT / "admin.html")
+
+@app.get("/api/products")
+def products():
+    return db.all_rows("SELECT * FROM product WHERE visible=1 ORDER BY price")
+
+@app.get("/api/products/{pid}")
+def product(pid: str):
+    row = db.one("SELECT * FROM product WHERE id=%s", (pid,))
+    if not row: raise HTTPException(404, "상품 없음")
+    return row
+
+@app.post("/api/orders")
+def create_order(payload: dict):
+    items = payload.get("items", [])
+    total = 0
+    for item in items:
+        p = db.one("SELECT * FROM product WHERE id=%s", (item["product_id"],))
+        if not p or p["stock"] < item.get("qty", 1):
+            raise HTTPException(400, "재고 부족")
+        total += p["price"] * item.get("qty", 1)
+    oid = db.uid()
+    db.execute("INSERT INTO shop_order(id,customer_ref,total,status,tracking_no) VALUES (%s,%s,%s,'paid',%s)",
+               (oid, payload.get("customer_ref", "visitor"), total, f"TRK{oid[:4].upper()}"))
+    for item in items:
+        p = db.one("SELECT * FROM product WHERE id=%s", (item["product_id"],))
+        db.execute("INSERT INTO order_item VALUES (%s,%s,%s,%s,%s)",
+                   (db.uid(), oid, item["product_id"], item.get("qty", 1), p["price"]))
+        db.execute("UPDATE product SET stock=stock-%s WHERE id=%s", (item.get("qty", 1), item["product_id"]))
+    return {"id": oid, "total": total, "status": "paid"}
+
+# 관리자
+@app.get("/api/admin/products")
+def admin_products():
+    return db.all_rows("SELECT * FROM product ORDER BY stock")
+
+class ProductIn(BaseModel):
+    name: str; price: int; stock: int = 0
+    players_min: int = 1; players_max: int = 4
+    play_time: int = 60; weight: float = 2.0; category: str = "가족"
+    description: str = ""
+
+@app.post("/api/admin/products")
+def create_product(body: ProductIn):
+    pid = db.uid()
+    db.execute("INSERT INTO product(id,name,price,stock,players_min,players_max,play_time,weight,category,visible,description) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,1,%s)",
+               (pid, body.name, body.price, body.stock, body.players_min, body.players_max,
+                body.play_time, body.weight, body.category, body.description))
+    return db.one("SELECT * FROM product WHERE id=%s", (pid,))
+
+@app.post("/api/admin/products/{pid}/stock")
+def adjust_stock(pid: str, payload: dict):
+    db.execute("UPDATE product SET stock=GREATEST(stock+%s,0) WHERE id=%s", (int(payload.get("delta", 0)), pid))
+    return db.one("SELECT * FROM product WHERE id=%s", (pid,))
+
+@app.post("/api/admin/products/{pid}/visibility")
+def visibility(pid: str, payload: dict):
+    db.execute("UPDATE product SET visible=%s WHERE id=%s", (1 if payload.get("visible") else 0, pid))
+    return db.one("SELECT * FROM product WHERE id=%s", (pid,))
+
+@app.delete("/api/admin/products/{pid}")
+def delete_product(pid: str):
+    db.execute("DELETE FROM product WHERE id=%s", (pid,))
+    return {"ok": True}
+
+@app.get("/api/admin/orders")
+def admin_orders():
+    return db.all_rows("SELECT * FROM shop_order ORDER BY ordered_at DESC")
+
+@app.post("/api/admin/orders/{oid}/status")
+def order_status(oid: str, payload: dict):
+    db.execute("UPDATE shop_order SET status=%s WHERE id=%s", (payload["status"], oid))
+    return db.one("SELECT * FROM shop_order WHERE id=%s", (oid,))
+
+# 어댑터 API — Stamp Desk 허용 도구가 호출하는 경계
+@app.get("/adapter/products")
+def adapter_products(): return products()
+
+@app.get("/adapter/stock/{pid}")
+def adapter_stock(pid: str): return product(pid)
+
+@app.post("/adapter/stock/{pid}/adjust")
+def adapter_adjust(pid: str, payload: dict): return adjust_stock(pid, payload)
+
+@app.post("/adapter/products")
+def adapter_create(body: ProductIn): return create_product(body)
+
+@app.post("/adapter/products/{pid}/hide")
+def adapter_hide(pid: str): return visibility(pid, {"visible": False})
+
+@app.get("/adapter/orders/{oid}")
+def adapter_order(oid: str):
+    row = db.one("SELECT * FROM shop_order WHERE id=%s", (oid,))
+    if not row: raise HTTPException(404, "주문 없음")
+    return row

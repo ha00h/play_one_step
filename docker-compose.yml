@@ -1,0 +1,16 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: hanpan-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: hanpan-root
+      MYSQL_DATABASE: hanpan_shop
+      MYSQL_USER: hanpan
+      MYSQL_PASSWORD: hanpan-pass
+    ports:
+      - "3307:3306"
+    volumes:
+      - hanpan-data:/var/lib/mysql
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+volumes:
+  hanpan-data:
