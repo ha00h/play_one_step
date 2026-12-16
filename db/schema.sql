@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 CREATE TABLE IF NOT EXISTS product(
   id VARCHAR(36) PRIMARY KEY, name VARCHAR(200), price INT, stock INT,
   players_min INT, players_max INT, play_time INT, weight DECIMAL(3,1),
