@@ -6,7 +6,7 @@ def uid(): return str(uuid.uuid4())
 def conn():
     return pymysql.connect(
         host=os.environ.get("DB_HOST", "127.0.0.1"),
-        port=int(os.environ.get("DB_PORT", "3307")),
+        port=int(os.environ.get("DB_PORT", "3308")),
         user=os.environ.get("DB_USER", "hanpan"),
         password=os.environ.get("DB_PASSWORD", "hanpan-pass"),
         database=os.environ.get("DB_NAME", "hanpan_shop"),
