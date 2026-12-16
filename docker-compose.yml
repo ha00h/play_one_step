@@ -12,5 +12,26 @@ services:
     volumes:
       - hanpan-data:/var/lib/mysql
       - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: hanpan-backend
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USER: hanpan
+      DB_PASSWORD: hanpan-pass
+      DB_NAME: hanpan_shop
+    ports:
+      - "8020:8020"
+    depends_on:
+      db:
+        condition: service_healthy
 volumes:
   hanpan-data:
