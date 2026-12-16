@@ -128,3 +128,17 @@ def member():
 @app.get("/api/orders")
 def my_orders():
     return db.all_rows("SELECT * FROM shop_order ORDER BY ordered_at DESC LIMIT 20")
+
+
+@app.get("/api/admin/inquiries")
+def admin_inquiries():
+    return db.all_rows("SELECT * FROM inquiry ORDER BY created_at DESC")
+
+@app.post("/api/admin/inquiries/{iid}/status")
+def inquiry_status(iid: str, payload: dict):
+    db.execute("UPDATE inquiry SET status=%s WHERE id=%s", (payload["status"], iid))
+    return db.one("SELECT * FROM inquiry WHERE id=%s", (iid,))
+
+@app.get("/api/admin/members")
+def admin_members():
+    return db.all_rows("SELECT * FROM member ORDER BY created_at")

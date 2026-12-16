@@ -22,7 +22,9 @@ input,select{padding:10px 14px;border:1px solid #e7dfcf;border-radius:999px;marg
 <input id="stock" placeholder="재고" type="number">
 <select id="category"><option>가족</option><option>협력</option><option>전략</option><option>모험</option><option>경영</option></select>
 <button class="primary" onclick="create()">등록</button></div>
-<div class="card"><h3>주문</h3><div id="orders"></div></div></main>
+<div class="card"><h3>주문</h3><div id="orders"></div></div>
+<div class="card"><h3>문의 게시판</h3><div id="inquiries"></div></div>
+<div class="card"><h3>회원</h3><div id="members"></div></div></main>
 <script>
 async function load(){
   const list=await (await fetch('/api/admin/products')).json();
@@ -42,7 +44,9 @@ async function load(){
     <button onclick="del('${p.id}')">삭제</button></td></tr>`).join('')+'</table>';
   document.getElementById('orders').innerHTML=orders.length
     ?'<table><tr><th>주문</th><th>금액</th><th>상태</th><th>송장</th></tr>'
-     +orders.map(o=>`<tr><td>${o.id.slice(0,8)}</td><td>${o.total.toLocaleString()}원</td><td>${o.status}</td><td>${o.tracking_no||''}</td></tr>`).join('')+'</table>'
+     +orders.map(o=>`<tr><td>${o.id.slice(0,8)}</td><td>${o.total.toLocaleString()}원</td><td>${o.status}</td><td>${o.tracking_no||''}</td>
+     <td><button onclick="ostatus('${o.id}','shipped')">배송중</button>
+     <button onclick="ostatus('${o.id}','delivered')">배송완료</button></td></tr>`).join('')+'</table>'
     :'주문 없음';
 }
 async function stock(id,delta){await fetch('/api/admin/products/'+id+'/stock',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({delta})});load()}
@@ -51,5 +55,22 @@ async function del(id){if(confirm('삭제할까요?')){await fetch('/api/admin/p
 async function create(){await fetch('/api/admin/products',{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({name:document.getElementById('name').value,price:+document.getElementById('price').value,
   stock:+document.getElementById('stock').value,category:document.getElementById('category').value})});load()}
-load();
+
+async function ostatus(id,status){await fetch('/api/admin/orders/'+id+'/status',
+  {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status})});load()}
+async function loadExtra(){
+  const qs=await (await fetch('/api/admin/inquiries')).json();
+  document.getElementById('inquiries').innerHTML=qs.length
+    ?'<table><tr><th>제목</th><th>내용</th><th>상태</th><th></th></tr>'
+     +qs.map(q=>`<tr><td><b>${q.title}</b></td><td>${q.body||''}</td><td>${q.status}</td>
+       <td><button onclick="qstatus('${q.id}','answered')">답변 완료</button>
+       <button onclick="qstatus('${q.id}','open')">다시 열기</button></td></tr>`).join('')+'</table>'
+    :'문의 없음';
+  const ms=await (await fetch('/api/admin/members')).json();
+  document.getElementById('members').innerHTML='<table><tr><th>이름</th><th>이메일</th><th>등급</th><th>포인트</th></tr>'
+    +ms.map(m=>`<tr><td>${m.name}</td><td>${m.email}</td><td>${m.grade}</td><td>${m.point.toLocaleString()}</td></tr>`).join('')+'</table>';
+}
+async function qstatus(id,status){await fetch('/api/admin/inquiries/'+id+'/status',
+  {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status})});loadExtra()}
+load();loadExtra();
 </script></body></html>
