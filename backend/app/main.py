@@ -142,3 +142,54 @@ def inquiry_status(iid: str, payload: dict):
 @app.get("/api/admin/members")
 def admin_members():
     return db.all_rows("SELECT * FROM member ORDER BY created_at")
+
+# 어댑터 확장 — 상품 수정, 문의, 인증, 멱등
+import os, json as _json
+from fastapi import Header
+
+def _adapter_auth(x_api_key: str = Header(default="")):
+    key = os.environ.get("ADAPTER_API_KEY", "")
+    if key and x_api_key != key:
+        raise HTTPException(401, "adapter api key required")
+
+def _idem(key):
+    if not key: return None
+    row = db.one("SELECT result FROM idempotency_key WHERE k=%s", (key,))
+    return _json.loads(row["result"]) if row else None
+
+def _idem_save(key, result):
+    if key:
+        db.execute("INSERT IGNORE INTO idempotency_key(k,result) VALUES (%s,%s)",
+                   (key, _json.dumps(result, ensure_ascii=False, default=str)))
+
+@app.patch("/adapter/products/{pid}")
+def adapter_update(pid: str, payload: dict, x_api_key: str = Header(default=""),
+                   idempotency_key: str = Header(default="")):
+    _adapter_auth(x_api_key)
+    cached = _idem(idempotency_key)
+    if cached: return cached
+    fields = {k: payload[k] for k in
+              ("name","price","stock","category","description","players_min","players_max","play_time","weight")
+              if k in payload}
+    if not fields: raise HTTPException(400, "no fields")
+    sets = ", ".join(f"{k}=%s" for k in fields)
+    db.execute(f"UPDATE product SET {sets} WHERE id=%s", (*fields.values(), pid))
+    result = db.one("SELECT * FROM product WHERE id=%s", (pid,))
+    _idem_save(idempotency_key, result)
+    return result
+
+@app.get("/adapter/inquiries")
+def adapter_inquiries(x_api_key: str = Header(default="")):
+    _adapter_auth(x_api_key)
+    return db.all_rows("SELECT * FROM inquiry ORDER BY created_at DESC")
+
+@app.post("/adapter/inquiries/{iid}/answer")
+def adapter_answer(iid: str, payload: dict, x_api_key: str = Header(default="")):
+    _adapter_auth(x_api_key)
+    try:
+        db.execute("ALTER TABLE inquiry ADD COLUMN answer TEXT")
+    except Exception:
+        pass
+    db.execute("UPDATE inquiry SET answer=%s, status='answered' WHERE id=%s",
+               (payload.get("answer", ""), iid))
+    return db.one("SELECT * FROM inquiry WHERE id=%s", (iid,))
