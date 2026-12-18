@@ -80,9 +80,17 @@ def delete_product(pid: str):
     db.execute("DELETE FROM product WHERE id=%s", (pid,))
     return {"ok": True}
 
+
+def orders_with_items(rows):
+    for r in rows:
+        r["items"] = db.all_rows(
+            "SELECT oi.product_id, p.name AS product_name, oi.qty, oi.price "
+            "FROM order_item oi JOIN product p ON p.id=oi.product_id WHERE oi.order_id=%s", (r["id"],))
+    return rows
+
 @app.get("/api/admin/orders")
 def admin_orders():
-    return db.all_rows("SELECT * FROM shop_order ORDER BY ordered_at DESC")
+    return orders_with_items(db.all_rows("SELECT * FROM shop_order ORDER BY ordered_at DESC"))
 
 @app.post("/api/admin/orders/{oid}/status")
 def order_status(oid: str, payload: dict):
@@ -109,7 +117,7 @@ def adapter_hide(pid: str): return visibility(pid, {"visible": False})
 def adapter_order(oid: str):
     row = db.one("SELECT * FROM shop_order WHERE id=%s", (oid,))
     if not row: raise HTTPException(404, "주문 없음")
-    return row
+    return orders_with_items([row])[0]
 
 
 @app.get("/api/inquiries")
@@ -129,7 +137,7 @@ def member():
 
 @app.get("/api/orders")
 def my_orders():
-    return db.all_rows("SELECT * FROM shop_order ORDER BY ordered_at DESC LIMIT 20")
+    return orders_with_items(db.all_rows("SELECT * FROM shop_order ORDER BY ordered_at DESC LIMIT 20"))
 
 
 @app.get("/api/admin/inquiries")
