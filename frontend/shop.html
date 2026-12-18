@@ -117,8 +117,12 @@ async function renderBoard(){
   <input id="ititle" placeholder="제목" style="padding:10px;border:1px solid #e7dfcf;border-radius:999px;width:300px">
   <input id="ibody" placeholder="내용" style="padding:10px;border:1px solid #e7dfcf;border-radius:999px;width:400px">
   <button class="buy" style="width:120px" onclick="postInquiry()">문의 등록</button>`
-  +(list.map(q=>`<div class="card" style="margin-top:14px"><div class="body">
-    <b>${q.title}</b> <span class="meta">${q.status}</span><p>${q.body||''}</p></div></div>`).join('')||'<p>문의가 없어요.</p>');
+  +(list.map((q,i)=>`<div class="card" style="margin-top:14px"><div class="body">
+    <b style="cursor:pointer" onclick="document.getElementById('qd${i}').style.display=document.getElementById('qd${i}').style.display=='none'?'block':'none'">${q.title}</b>
+    <span class="meta">${q.customer_ref||''} · ${q.status=='answered'?'답변 완료':'답변 대기'}</span>
+    <div id="qd${i}" style="display:none"><p>${q.body||''}</p>
+    ${q.answer?`<p style="background:#faf6ee;padding:10px;border-radius:10px"><b>답변</b><br>${q.answer}</p>`:''}
+    </div></div></div>`).join('')||'<p>문의가 없어요.</p>');
 }
 async function postInquiry(){
   await fetch('/api/inquiries',{method:'POST',headers:{'Content-Type':'application/json'},
