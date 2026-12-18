@@ -32,7 +32,7 @@ async function load(){
   const low=list.filter(p=>p.stock<=3).length;
   document.getElementById('stats').innerHTML=`
     <div class="stat"><b>${list.length}</b><span>등록 상품</span></div>
-    <div class="stat"><b>${list.reduce((s,p)=>s+p.stock,0)}</b><span>총 재고</span></div>
+    <div class="stat"><b>${list.filter(p=>p.visible).reduce((s,p)=>s+p.stock,0)}</b><span>총 재고</span></div>
     <div class="stat"><b>${low}</b><span>재고 부족·품절</span></div>
     <div class="stat"><b>${orders.length}</b><span>주문</span></div>`;
   document.getElementById('panel').innerHTML='<table><tr><th>상품</th><th>분류</th><th>가격</th><th>재고</th><th>노출</th><th></th></tr>'
@@ -61,8 +61,8 @@ async function ostatus(id,status){await fetch('/api/admin/orders/'+id+'/status',
 async function loadExtra(){
   const qs=await (await fetch('/api/admin/inquiries')).json();
   document.getElementById('inquiries').innerHTML=qs.length
-    ?'<table><tr><th>제목</th><th>내용</th><th>상태</th><th></th></tr>'
-     +qs.map(q=>`<tr><td><b>${q.title}</b></td><td>${q.body||''}</td><td>${q.status}</td>
+    ?'<table><tr><th>작성자</th><th>제목</th><th>내용</th><th>상태</th><th></th></tr>'
+     +qs.map(q=>`<tr><td>${q.customer_ref||''}</td><td><b>${q.title}</b></td><td>${q.body||''}</td><td>${q.status}</td>
        <td><button onclick="qstatus('${q.id}','answered')">답변 완료</button>
        <button onclick="qstatus('${q.id}','open')">다시 열기</button></td></tr>`).join('')+'</table>'
     :'문의 없음';
